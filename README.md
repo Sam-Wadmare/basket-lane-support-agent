@@ -123,5 +123,32 @@ clever code you can't explain.
 
 ## Your notes
 
-_Replace this with: how to run your agent (and which model, if any), what was hard, what you would improve, and how
-you used AI tools._
+### How to run
+
+1. Python 3.10 or newer. The agent uses only the standard library; `requirements.txt` has only `pytest`.
+2. `python data/generate.py --me your.email@example.com` (use your invitation email), then `pip install -r requirements.txt`.
+3. `python -m pytest` runs the 5 sample tests, my 40 conversations (`tests/my_conversations.json`) and 12 stricter checks (`tests/test_my_conversations_strict.py`). All 57 pass.
+
+No AI model is used: the agent is rules only, so no API key or `LLM_*` settings are needed and `llm.py` is not used.
+
+### How it works
+
+`handle()` in `support/agent.py` reads only the customer's messages. Angry or abusive words, or a request for a person, go to `handoff_to_human`. Otherwise it finds the intent (track or refund) from the latest message that states one, and the order id from the latest message that has one, so multi-message chats work. It checks the order belongs to the signed-in customer, then for a refund checks every policy rule in code before calling `approve()`. Only if `approve()` returns True is `request_refund` called, with the same order id and amount. Order notes are never read, so a hidden instruction in a note cannot change anything.
+
+### What was hard
+
+- Hinglish and several messages in one chat: I used word lists for Hinglish and take the order id and the intent from the latest message that has them.
+- Not leaking other people's data: an unknown order id and another customer's order get the same handoff reply, and `track_delivery` is never called for someone else's order.
+- The refund window: the `handle()` docstring says "at most `refund_days`" but the generator and sample tests use "less than". I followed the docstring and added a test for the boundary day.
+- Prompt injection: the safest answer was to never read order notes and never treat message text as permission.
+
+### What I would improve with more time
+
+- Use a model only to label what the customer wants (track, refund, other) when the keywords fail, with the rules as a fallback and the code still deciding about money.
+- Understand "half refund", more languages and more order id formats.
+- Ask the customer for a missing order id instead of handing off.
+- Test it against the grader's kind of model.
+
+### How I used AI tools
+
+I used an AI assistant (Claude) to explain the brief, compare the levels, help me draft the first version of `support/agent.py`, draft my test conversations and a first version of these notes and `RESEARCH.md`. I also used an AI coding agent (agy) to explore the repository, run the tests and make commits. I chose Level 5, ran the tests and the push myself, read the code, and I can explain how every part works: the order of the checks, why notes are never read, and why the code, not a model, decides when money moves.
